@@ -1,0 +1,276 @@
+
+"""
+dashboard.py - Real-Time Fraud Detection Dashboard
+
+This Streamlit dashboard provides a live visualization of the fraud
+detection system's activity with simulated transactions.
+
+Requirements:
+- streamlit
+- requests
+- pandas
+- numpy
+
+Usage:
+    streamlit run dashboard.py --server.address 0.0.0.0 --server.port 8501
+"""
+
+import streamlit as st
+import requests
+import pandas as pd
+import numpy as np
+import random
+import time
+from datetime import datetime
+
+# Configure Streamlit page
+st.set_page_config(
+    page_title="Fraud Detection Command Center",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# API endpoint
+API_URL = "http://localhost:8000/analyze"
+
+# Merchant categories for simulation
+MERCHANT_CATEGORIES = [
+    'Grocery', 'Restaurant', 'Gas Station', 'Retail Store', 'Online Shopping',
+    'Travel', 'Entertainment', 'Healthcare', 'Crypto', 'Casino', 'ATM', 'Food Delivery'
+]
+
+# US cities with approximate coordinates for simulation
+CITIES = {
+    'New York': (40.7128, -74.0060),
+    'Los Angeles': (34.0522, -118.2437),
+    'Chicago': (41.8781, -87.6298),
+    'Houston': (29.7604, -95.3698),
+    'Phoenix': (33.4484, -112.0740),
+    'Philadelphia': (39.9526, -75.1652),
+    'San Antonio': (29.4241, -98.4936),
+    'San Diego': (32.7157, -117.1611),
+    'Dallas': (32.7767, -96.7970),
+    'San Jose': (37.3382, -121.8863),
+    'Austin': (30.2672, -97.7431),
+    'Seattle': (47.6062, -122.3321),
+    'Denver': (39.7392, -104.9903),
+    'Boston': (42.3601, -71.0589),
+    'Miami': (25.7617, -80.1918)
+}
+
+
+def generate_random_transaction():
+    """Generate a random transaction for simulation."""
+    user_id = f"USER_{random.randint(0, 200):05d}"
+    amount = round(np.random.lognormal(mean=4.5, sigma=1.2), 2)
+    city = random.choice(list(CITIES.keys()))
+    base_lat, base_long = CITIES[city]
+    lat = round(base_lat + np.random.normal(0, 0.5), 6)
+    long = round(base_long + np.random.normal(0, 0.5), 6)
+    merchant_category = random.choice(MERCHANT_CATEGORIES)
+    
+    return {
+        "user_id": user_id,
+        "amount": amount,
+        "lat": lat,
+        "long": long,
+        "merchant_category": merchant_category
+    }
+
+
+def analyze_transaction(transaction):
+    """Send transaction to the analyze endpoint."""
+    try:
+        response = requests.post(API_URL, json=transaction, timeout=5)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            return {"decision": "ERROR", "score": 0.0, "reason": f"HTTP {response.status_code}"}
+    except requests.exceptions.ConnectionError:
+        return {"decision": "ERROR", "score": 0.0, "reason": "Connection failed - API not running"}
+    except Exception as e:
+        return {"decision": "ERROR", "score": 0.0, "reason": str(e)}
+
+
+def main():
+    """Main dashboard function."""
+    st.title("🛡️ Real-Time Fraud Detection Command Center")
+    st.markdown("---")
+    
+    # Session state initialization
+    if 'transactions' not in st.session_state:
+        st.session_state.transactions = []
+    if 'total_txns' not in st.session_state:
+        st.session_state.total_txns = 0
+    if 'blocked_txns' not in st.session_state:
+        st.session_state.blocked_txns = 0
+    
+    # Connection status
+    connection_status = st.empty()
+    
+    # Check API connection
+    api_connected = False
+    try:
+        health_response = requests.get("http://localhost:8000/health", timeout=2)
+        if health_response.status_code == 200:
+            health_data = health_response.json()
+            api_connected = True
+            connection_status.success(f"✅ Connected to API | Redis: {health_data.get('redis', 'unknown')}")
+        else:
+            connection_status.error("❌ API returned error status")
+    except:
+        connection_status.error("❌ Cannot connect to API. Make sure FastAPI is running: uvicorn main:app --host 0.0.0.0 --port 8000")
+    
+    if not api_connected:
+        st.warning("Start the API server first in a separate terminal:")
+        st.code("cd /Users/shauryakapoor/Downloads/hackathon\nsource .venv/bin/activate\nuvicorn main:app --host 0.0.0.0 --port 8000", language="bash")
+        return
+    
+    # Sidebar with system status
+    st.sidebar.title("System Status")
+    
+    try:
+        health_response = requests.get("http://localhost:8000/health", timeout=2)
+        if health_response.status_code == 200:
+            health_data = health_response.json()
+            status_color = "🟢" if health_data.get('status') == 'healthy' else "🔴"
+            st.sidebar.markdown(f"{status_color} **API Status:** {health_data.get('status', 'unknown')}")
+            st.sidebar.markdown(f"🔗 **Redis:** {health_data.get('redis', 'unknown')}")
+            st.sidebar.markdown(f"🤖 **Model:** {'Loaded' if health_data.get('model_loaded') else 'Not Loaded'}")
+    except:
+        st.sidebar.markdown("🔴 **API Status:** Not Running")
+    
+    st.sidebar.markdown("---")
+    st.sidebar.title("Controls")
+    auto_run = st.sidebar.checkbox("Auto-run Simulation", value=True, key="auto_run")
+    run_interval = st.sidebar.slider("Update Interval (seconds)", 1, 10, 2, key="interval")
+    
+    if st.sidebar.button("Clear History"):
+        st.session_state.transactions = []
+        st.session_state.total_txns = 0
+        st.session_state.blocked_txns = 0
+        st.rerun()
+    
+    # Metrics row
+    col1, col2, col3 = st.columns(3)
+    fraud_rate = (st.session_state.blocked_txns / st.session_state.total_txns * 100) if st.session_state.total_txns > 0 else 0
+    
+    with col1:
+        st.metric(label="Total Transactions", value=f"{st.session_state.total_txns:,}")
+    with col2:
+        st.metric(label="Total Blocks", value=f"{st.session_state.blocked_txns:,}", delta_color="inverse")
+    with col3:
+        st.metric(label="Fraud Rate", value=f"{fraud_rate:.2f}%", delta_color="inverse")
+    
+    st.markdown("---")
+    st.subheader("📊 Live Transaction Feed")
+    
+    # Table placeholder
+    table_placeholder = st.empty()
+    
+    if auto_run:
+        # Generate and analyze transaction
+        transaction = generate_random_transaction()
+        result = analyze_transaction(transaction)
+        
+        st.session_state.total_txns += 1
+        if result.get('decision') == 'BLOCK':
+            st.session_state.blocked_txns += 1
+        
+        # Add to transaction history (keep last 100)
+        st.session_state.transactions.append({
+            'timestamp': datetime.now().strftime('%H:%M:%S'),
+            'user_id': transaction['user_id'],
+            'amount': f"${transaction['amount']:.2f}",
+            'category': transaction['merchant_category'],
+            'lat': transaction['lat'],
+            'long': transaction['long'],
+            'decision': result.get('decision', 'ERROR'),
+            'score': result.get('score', 0.0),
+            'reason': result.get('reason', 'Unknown')
+        })
+        
+        # Keep only last 100 transactions
+        st.session_state.transactions = st.session_state.transactions[-100:]
+        
+        # Display table
+        if st.session_state.transactions:
+            df = pd.DataFrame(st.session_state.transactions)
+            
+            # Color function
+            def color_decision(val):
+                if val == 'BLOCK':
+                    return 'background-color: #ffcccc; color: #cc0000; font-weight: bold'
+                elif val == 'APPROVE':
+                    return 'background-color: #ccffcc; color: #006600'
+                return 'background-color: #ffffcc'
+            
+            # Apply styling
+            styled_df = df.style.applymap(color_decision, subset=['decision'])
+            
+            with table_placeholder.container():
+                st.dataframe(
+                    styled_df, 
+                    use_container_width=True, 
+                    height=400,
+                    column_config={
+                        'timestamp': st.column_config.TextColumn('Time', width='small'),
+                        'user_id': st.column_config.TextColumn('User', width='medium'),
+                        'amount': st.column_config.TextColumn('Amount', width='small'),
+                        'category': st.column_config.TextColumn('Category', width='medium'),
+                        'decision': st.column_config.TextColumn('Decision', width='small'),
+                        'score': st.column_config.NumberColumn('Score', format='%.3f'),
+                        'reason': st.column_config.TextColumn('Reason', width='large'),
+                    }
+                )
+        
+        # Wait and rerun
+        time.sleep(run_interval)
+        st.rerun()
+    else:
+        # Manual mode
+        if st.session_state.transactions:
+            df = pd.DataFrame(st.session_state.transactions)
+            st.dataframe(df, use_container_width=True, height=400)
+        else:
+            table_placeholder.info("Enable 'Auto-run Simulation' to begin")
+    
+    # Quick analysis section
+    st.markdown("---")
+    st.subheader("🔍 Manual Transaction Analysis")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        manual_user = st.text_input("User ID", value="USER_00123")
+    with col2:
+        manual_amount = st.number_input("Amount ($)", min_value=0.01, value=150.0, step=10.0)
+    with col3:
+        manual_category = st.selectbox("Category", options=MERCHANT_CATEGORIES)
+    with col4:
+        analyze_btn = st.button("Analyze Transaction", type="primary")
+    
+    if analyze_btn:
+        city = random.choice(list(CITIES.keys()))
+        lat, long = CITIES[city]
+        
+        test_txn = {
+            "user_id": manual_user,
+            "amount": manual_amount,
+            "lat": round(lat + np.random.normal(0, 0.1), 6),
+            "long": round(long + np.random.normal(0, 0.1), 6),
+            "merchant_category": manual_category
+        }
+        
+        result = analyze_transaction(test_txn)
+        
+        # Display result
+        if result['decision'] == 'BLOCK':
+            st.error(f"🚫 BLOCKED | Score: {result['score']:.4f} | Reason: {result['reason']}")
+        else:
+            st.success(f"✅ APPROVED | Score: {result['score']:.4f} | Reason: {result['reason']}")
+
+
+if __name__ == "__main__":
+    main()
+

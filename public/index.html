@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Detection Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>Fraud Guard</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-tab="dashboard">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="transactions">
+                    <i class="fas fa-list"></i>
+                    <span>Transactions</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="analytics">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Analytics</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="export">
+                    <i class="fas fa-download"></i>
+                    <span>Export CSV</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="settings">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span id="connection-status">Connected</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <div class="header-left">
+                    <h1>Real-Time Fraud Detection</h1>
+                    <p class="subtitle">AI-Powered Transaction Monitoring</p>
+                </div>
+                <div class="header-right">
+                    <div class="auto-refresh-control">
+                        <label class="switch">
+                            <input type="checkbox" id="auto-refresh-toggle" checked onchange="toggleAutoRefresh()">
+                            <span class="slider round"></span>
+                        </label>
+                        <span class="refresh-label">Auto-refresh</span>
+                    </div>
+                    <span class="last-refresh">Last updated: <span id="last-refresh-time">--:--:--</span></span>
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="search-input" placeholder="Search transactions...">
+                    </div>
+                    <button class="btn btn-primary" id="refresh-btn">
+                        <i class="fas fa-sync-alt"></i>
+                        Refresh
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard Tab -->
+            <section id="dashboard-tab" class="tab-content active">
+                <!-- Stats Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="total-transactions">0</h3>
+                            <p>Total Transactions</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="approved-transactions">0</h3>
+                            <p>Approved</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon red">
+                            <i class="fas fa-times-circle"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="blocked-transactions">0</h3>
+                            <p>Blocked</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fas fa-percentage"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="fraud-rate">0%</h3>
+                            <p>Fraud Rate</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3>Transaction Volume</h3>
+                        <canvas id="volume-chart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Fraud Detection by Type</h3>
+                        <canvas id="fraud-type-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Transactions -->
+                <div class="transactions-card">
+                    <div class="card-header">
+                        <h3>Recent Transactions</h3>
+                        <button class="btn btn-secondary" id="export-btn">
+                            <i class="fas fa-download"></i>
+                            Export CSV
+                        </button>
+                    </div>
+                    <div class="table-container">
+                        <table class="transactions-table">
+                            <thead>
+                                <tr>
+                                    <th>User ID</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Risk Score</th>
+                                    <th>Reasons</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactions-body">
+                                <tr class="loading-row">
+                                    <td colspan="6">Loading transactions...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Transactions Tab -->
+            <section id="transactions-tab" class="tab-content">
+                <div class="transactions-card full-width">
+                    <div class="card-header">
+                        <h3>All Transactions</h3>
+                        <div class="filter-controls">
+                            <select id="status-filter">
+                                <option value="all">All Status</option>
+                                <option value="ALLOW">Approved</option>
+                                <option value="BLOCK">Blocked</option>
+                            </select>
+                            <input type="date" id="date-filter">
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="transactions-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>User ID</th>
+                                    <th>Amount</th>
+                                    <th>Location</th>
+                                    <th>Status</th>
+                                    <th>Risk Score</th>
+                                    <th>Velocity</th>
+                                    <th>Distance</th>
+                                    <th>Reasons</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="all-transactions-body">
+                                <tr class="loading-row">
+                                    <td colspan="10">Loading transactions...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Analytics Tab -->
+            <section id="analytics-tab" class="tab-content">
+                <div class="analytics-grid">
+                    <div class="chart-card">
+                        <h3>Fraud Trends Over Time</h3>
+                        <canvas id="trend-chart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Geographic Distribution</h3>
+                        <div id="geo-distribution">
+                            <p>Map visualization would appear here</p>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Risk Score Distribution</h3>
+                        <canvas id="risk-distribution-chart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Top Risk Users</h3>
+                        <div id="top-risk-users">
+                            <p>Loading...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Export Tab -->
+            <section id="export-tab" class="tab-content">
+                <div class="export-card">
+                    <h3>Export Transaction Data</h3>
+                    <p>Generate and download a CSV file with filtered transaction data.</p>
+                    
+                    <div class="export-options">
+                        <div class="option-group">
+                            <label>Filter by Status:</label>
+                            <select id="export-status">
+                                <option value="all">All Transactions</option>
+                                <option value="ALLOW">Approved Only</option>
+                                <option value="BLOCK">Blocked Only</option>
+                            </select>
+                        </div>
+                        <div class="option-group">
+                            <label>Date Range:</label>
+                            <div class="date-range">
+                                <input type="date" id="export-start-date">
+                                <span>to</span>
+                                <input type="date" id="export-end-date">
+                            </div>
+                        </div>
+                        <div class="option-group">
+                            <label>Include Columns:</label>
+                            <div class="checkbox-group">
+                                <label><input type="checkbox" checked> Basic Info</label>
+                                <label><input type="checkbox" checked> Risk Analysis</label>
+                                <label><input type="checkbox" checked> Location Data</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="export-preview">
+                        <h4>Preview</h4>
+                        <p id="export-preview-text">No filters applied</p>
+                    </div>
+                    
+                    <button class="btn btn-primary btn-large" id="generate-csv-btn">
+                        <i class="fas fa-file-csv"></i>
+                        Generate CSV
+                    </button>
+                </div>
+            </section>
+
+            <!-- Settings Tab -->
+            <section id="settings-tab" class="tab-content">
+                <div class="settings-card">
+                    <h3>System Settings</h3>
+                    
+                    <div class="setting-group">
+                        <h4>Detection Thresholds</h4>
+                        <div class="setting-item">
+                            <label>Velocity Threshold (tx/min)</label>
+                            <input type="range" id="velocity-threshold" min="1" max="10" value="5">
+                            <span id="velocity-value">5</span>
+                        </div>
+                        <div class="setting-item">
+                            <label>Distance Threshold (km)</label>
+                            <input type="range" id="distance-threshold" min="100" max="1000" step="50" value="500">
+                            <span id="distance-value">500</span>
+                        </div>
+                        <div class="setting-item">
+                            <label>Risk Score Threshold</label>
+                            <input type="range" id="risk-threshold" min="0" max="100" value="50">
+                            <span id="risk-value">50</span>
+                        </div>
+                    </div>
+                    
+                    <div class="setting-group">
+                        <h4>Model Settings</h4>
+                        <div class="setting-item">
+                            <label>ML Model Sensitivity</label>
+                            <select id="model-sensitivity">
+                                <option value="low">Low (Fewer Anomalies)</option>
+                                <option value="medium" selected>Medium (Balanced)</option>
+                                <option value="high">High (More Sensitive)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-primary" id="save-settings-btn">
+                        <i class="fas fa-save"></i>
+                        Save Settings
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="hidden">
+        <div class="loader"></div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
+

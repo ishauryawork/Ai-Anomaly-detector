@@ -1,0 +1,572 @@
+<parameter name="content"><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Detection Command Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            text-align: center;
+            padding: 30px 0;
+            border-bottom: 2px solid #0f3460;
+            margin-bottom: 30px;
+        }
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        header h1 span {
+            color: #e94560;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+        .status-item {
+            padding: 15px 30px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #e94560;
+            animation: pulse 2s infinite;
+        }
+        .status-dot.connected {
+            background: #00ff88;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: linear-gradient(145deg, #1f4068, #16213e);
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .metric-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #00d9ff;
+        }
+        .metric-label {
+            color: #888;
+            margin-top: 5px;
+        }
+        .metric-card.blocked .metric-value {
+            color: #e94560;
+        }
+        .metric-card.fraud .metric-value {
+            color: #ffa500;
+        }
+        .controls {
+            background: rgba(255,255,255,0.05);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .control-group label {
+            color: #888;
+            font-size: 0.9em;
+        }
+        .control-group input, .control-group select {
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: 1px solid #0f3460;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 1em;
+            min-width: 150px;
+        }
+        .control-group input:focus, .control-group select:focus {
+            outline: none;
+            border-color: #00d9ff;
+        }
+        button {
+            padding: 12px 30px;
+            border-radius: 8px;
+            border: none;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #00d9ff, #00a8cc);
+            color: #000;
+            font-weight: bold;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,217,255,0.4);
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+        }
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toggle {
+            position: relative;
+            width: 60px;
+            height: 30px;
+            background: #0f3460;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .toggle.active {
+            background: #00ff88;
+        }
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: #fff;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: 0.3s;
+        }
+        .toggle.active::after {
+            left: 33px;
+        }
+        .transaction-table {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+        .table-header {
+            display: grid;
+            grid-template-columns: 80px 100px 100px 120px 100px 80px 1fr;
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.3);
+            font-weight: bold;
+            color: #00d9ff;
+        }
+        .table-body {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .table-row {
+            display: grid;
+            grid-template-columns: 80px 100px 100px 120px 100px 80px 1fr;
+            padding: 12px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        .table-row:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        .table-row.blocked {
+            background: rgba(233,69,96,0.1);
+            border-left: 3px solid #e94560;
+        }
+        .table-row.approved {
+            background: rgba(0,255,136,0.1);
+            border-left: 3px solid #00ff88;
+        }
+        .decision {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.85em;
+            text-align: center;
+        }
+        .decision.blocked {
+            background: #e94560;
+            color: #fff;
+        }
+        .decision.approved {
+            background: #00ff88;
+            color: #000;
+        }
+        .score {
+            font-family: 'Courier New', monospace;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        .empty-state .icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+        .api-section {
+            background: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 30px;
+        }
+        .api-section h3 {
+            margin-bottom: 15px;
+            color: #00d9ff;
+        }
+        .api-url {
+            background: #0a0a1a;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            color: #00ff88;
+            margin-bottom: 15px;
+        }
+        .sample-request {
+            background: #0a0a1a;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            color: #aaa;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛡️ Fraud Detection <span>Command Center</span></h1>
+            <p>Real-time ML-powered transaction analysis</p>
+        </header>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-dot" id="apiStatus"></div>
+                <span>API: <span id="apiText">Checking...</span>
+            </div>
+            <div class="status-item">
+                <div class="status-dot" id="redisStatus"></div>
+                <span>Redis: <span id="redisText">Checking...</span>
+            </div>
+            <div class="status-item">
+                <span>Model: <span id="modelText">Checking...</span>
+            </div>
+        
+        <div class="metrics">
+            <div class="metric-card">
+                <div class="metric-value" id="totalTxns">0</div>
+                <div class="metric-label">Total Transactions</div>
+            <div class="metric-card blocked">
+                <div class="metric-value" id="blockedTxns">0</div>
+                <div class="metric-label">Blocked</div>
+            <div class="metric-card approved">
+                <div class="metric-value" id="approvedTxns">0</div>
+                <div class="metric-label">Approved</div>
+            <div class="metric-card fraud">
+                <div class="metric-value" id="fraudRate">0.00%</div>
+                <div class="metric-label">Fraud Rate</div>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>User ID</label>
+                <input type="text" id="userId" value="USER_00123" placeholder="USER_XXXXX">
+            </div>
+            <div class="control-group">
+                <label>Amount ($)</label>
+                <input type="number" id="amount" value="150" min="0" step="10">
+            </div>
+            <div class="control-group">
+                <label>Category</label>
+                <select id="category">
+                    <option value="Grocery">Grocery</option>
+                    <option value="Restaurant">Restaurant</option>
+                    <option value="Gas Station">Gas Station</option>
+                    <option value="Retail Store">Retail Store</option>
+                    <option value="Online Shopping">Online Shopping</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Healthcare">Healthcare</option>
+                    <option value="Crypto">Crypto</option>
+                    <option value="Casino">Casino</option>
+                    <option value="ATM">ATM</option>
+                    <option value="Food Delivery">Food Delivery</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Auto Simulation</label>
+                <div class="toggle-container">
+                    <div class="toggle active" id="autoToggle" onclick="toggleAuto()"></div>
+                    <span id="autoText">ON</span>
+                </div>
+            <div class="control-group">
+                <label>Interval (sec)</label>
+                <input type="number" id="interval" value="2" min="1" max="10" style="width: 80px;">
+            </div>
+            <button class="btn-primary" onclick="analyzeManual()">Analyze</button>
+            <button class="btn-secondary" onclick="clearHistory()">Clear</button>
+        </div>
+        
+        <div class="transaction-table">
+            <div class="table-header">
+                <div>Time</div>
+                <div>User ID</div>
+                <div>Amount</div>
+                <div>Category</div>
+                <div>Decision</div>
+                <div>Score</div>
+                <div>Reason</div>
+            <div class="table-body" id="tableBody">
+                <div class="empty-state">
+                    <div class="icon">📊</div>
+                    <p>Waiting for transactions...</p>
+                    <p style="font-size: 0.9em; margin-top: 10px;">Enable auto-simulation or analyze manually</p>
+                </div>
+        </div>
+        
+        <div class="api-section">
+            <h3>📡 API Endpoints</h3>
+            <div class="api-url">http://localhost:8000</div>
+            <p style="margin-bottom: 10px;"><strong>Health Check:</strong> GET /health</p>
+            <p style="margin-bottom: 10px;"><strong>Analyze Transaction:</strong> POST /analyze</p>
+            <p style="margin-bottom: 10px;"><strong>Sample Request:</strong></p>
+            <div class="sample-request">{
+  "user_id": "USER_00123",
+  "amount": 150.00,
+  "lat": 40.7128,
+  "long": -74.0060,
+  "merchant_category": "Grocery"
+}</div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let transactions = [];
+        let autoInterval = null;
+        let isAutoRunning = true;
+        
+        // Check API health on load
+        async function checkHealth() {
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                
+                document.getElementById('apiStatus').classList.add('connected');
+                document.getElementById('apiText').textContent = data.status || 'Connected';
+                document.getElementById('redisText').textContent = data.redis || 'Unknown';
+                document.getElementById('modelText').textContent = data.model_loaded ? 'Loaded' : 'Not Loaded';
+                
+                if (data.model_loaded) {
+                    document.getElementById('modelText').style.color = '#00ff88';
+                }
+            } catch (error) {
+                document.getElementById('apiText').textContent = 'Disconnected';
+                document.getElementById('redisText').textContent = 'Unavailable';
+                document.getElementById('modelText').textContent = 'Not Loaded';
+            }
+        }
+        
+        async function analyzeTransaction(userId, amount, lat, long, category) {
+            try {
+                const response = await fetch(`${API_URL}/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        amount: parseFloat(amount),
+                        lat: lat,
+                        long: long,
+                        merchant_category: category
+                    })
+                });
+                return await response.json();
+            } catch (error) {
+                return { decision: 'ERROR', score: 0, reason: 'Connection failed' };
+            }
+        }
+        
+        function getRandomCity() {
+            const cities = {
+                'New York': { lat: 40.7128, long: -74.0060 },
+                'Los Angeles': { lat: 34.0522, long: -118.2437 },
+                'Chicago': { lat: 41.8781, long: -87.6298 },
+                'Houston': { lat: 29.7604, long: -95.3698 },
+                'Phoenix': { lat: 33.4484, long: -112.0740 },
+                'Philadelphia': { lat: 39.9526, long: -75.1652 },
+                'San Antonio': { lat: 29.4241, long: -98.4936 },
+                'San Diego': { lat: 32.7157, long: -117.1611 },
+                'Dallas': { lat: 32.7767, long: -96.7970 },
+                'San Jose': { lat: 37.3382, long: -121.8863 },
+                'Austin': { lat: 30.2672, long: -97.7431 },
+                'Seattle': { lat: 47.6062, long: -122.3321 },
+                'Denver': { lat: 39.7392, long: -104.9903 },
+                'Boston': { lat: 42.3601, long: -71.0589 },
+                'Miami': { lat: 25.7617, long: -80.1918 }
+            };
+            const names = Object.keys(cities);
+            const city = names[Math.floor(Math.random() * names.length)];
+            return { ...cities[city], name };
+        }
+        
+        function addTransaction(userId, amount, category, lat, long, result) {
+            const tx = {
+                time: new Date().toLocaleTimeString(),
+                userId,
+                amount: `$${parseFloat(amount).toFixed(2)}`,
+                category,
+                decision: result.decision,
+                score: result.score,
+                reason: result.reason
+            };
+            
+            transactions.unshift(tx);
+            if (transactions.length > 100) transactions.pop();
+            
+            updateDisplay();
+        }
+        
+        function updateDisplay() {
+            const total = transactions.length;
+            const blocked = transactions.filter(t => t.decision === 'BLOCK').length;
+            const approved = transactions.filter(t => t.decision === 'APPROVE').length;
+            const fraudRate = total > 0 ? (blocked / total * 100).toFixed(2) : '0.00';
+            
+            document.getElementById('totalTxns').textContent = total;
+            document.getElementById('blockedTxns').textContent = blocked;
+            document.getElementById('approvedTxns').textContent = approved;
+            document.getElementById('fraudRate').textContent = fraudRate + '%';
+            
+            const tableBody = document.getElementById('tableBody');
+            
+            if (transactions.length === 0) {
+                tableBody.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📊</div>
+                        <p>Waiting for transactions...</p>
+                        <p style="font-size: 0.9em; margin-top: 10px;">Enable auto-simulation or analyze manually</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            tableBody.innerHTML = transactions.map(tx => `
+                <div class="table-row ${tx.decision.toLowerCase()}">
+                    <div>${tx.time}</div>
+                    <div>${tx.userId}</div>
+                    <div>${tx.amount}</div>
+                    <div>${tx.category}</div>
+                    <div><span class="decision ${tx.decision.toLowerCase()}">${tx.decision}</span></div>
+                    <div class="score">${tx.score.toFixed(4)}</div>
+                    <div>${tx.reason}</div>
+            `).join('');
+        }
+        
+        async function runSimulation() {
+            const userId = `USER_${String(Math.floor(Math.random() * 200)).padStart(5, '0')}`;
+            const amount = Math.round(Math.exp(4.5 + Math.random() * 1.2 * 1.2) * 100) / 100;
+            const category = document.getElementById('category').options[Math.floor(Math.random() * 12)].value;
+            const city = getRandomCity();
+            
+            const result = await analyzeTransaction(userId, amount, city.lat, city.long, category);
+            addTransaction(userId, amount, category, city.lat, city.long, result);
+        }
+        
+        function toggleAuto() {
+            isAutoRunning = !isAutoRunning;
+            const toggle = document.getElementById('autoToggle');
+            const text = document.getElementById('autoText');
+            
+            toggle.classList.toggle('active', isAutoRunning);
+            text.textContent = isAutoRunning ? 'ON' : 'OFF';
+            
+            if (isAutoRunning) {
+                startAutoSimulation();
+            } else {
+                stopAutoSimulation();
+            }
+        }
+        
+        function startAutoSimulation() {
+            const interval = parseInt(document.getElementById('interval').value) * 1000;
+            autoInterval = setInterval(runSimulation, interval);
+        }
+        
+        function stopAutoSimulation() {
+            if (autoInterval) {
+                clearInterval(autoInterval);
+                autoInterval = null;
+            }
+        }
+        
+        async function analyzeManual() {
+            const userId = document.getElementById('userId').value || `USER_${String(Math.floor(Math.random() * 200)).padStart(5, '0')}`;
+            const amount = document.getElementById('amount').value;
+            const category = document.getElementById('category').value;
+            const city = getRandomCity();
+            
+            const result = await analyzeTransaction(userId, amount, city.lat, city.long, category);
+            addTransaction(userId, amount, category, city.lat, city.long, result);
+        }
+        
+        function clearHistory() {
+            transactions = [];
+            updateDisplay();
+        }
+        
+        // Initialize
+        checkHealth();
+        startAutoSimulation();
+        
+        // Refresh health every 10 seconds
+        setInterval(checkHealth, 10000);
+    </script>
+</body>
+</html>
+</parameter>
