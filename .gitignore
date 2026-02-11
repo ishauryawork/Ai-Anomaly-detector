@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+.Python
+venv/
+env/
+.env
+
+# ML Models
+*.joblib
+*.pkl
+*.model
+
+# Database
+*.db
+*.sqlite3
+fraud_detection.db
+
+# Logs
+*.log
+backend.log
+frontend.log
+dashboard.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Streamlit
+.streamlit/
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js (if using npm)
+node_modules/
+package-lock.json
+
+# Netlify
+.netlify/
+
+# Temp files
+*.tmp
+*.bak
+*~
+

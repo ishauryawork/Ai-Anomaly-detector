@@ -1,142 +1,165 @@
-// Netlify Function: Model Utilities (JavaScript)
-// This provides the same functionality as model.py but for JavaScript/Node.js environment
-
-/**
- * Simple rule-based fraud detection
- */
-function predictFraud(transactionData) {
-    const amount = transactionData.amount || 0;
-    const velocity = transactionData.velocity || 1;
-    const distance = transactionData.distance || 0;
-    const hour = transactionData.hour || 12;
-    
-    let riskFactors = 0;
-    
-    // High amount check
-    if (amount > 1000) {
-        riskFactors += 0.3;
-    } else if (amount > 500) {
-        riskFactors += 0.2;
-    }
-    
-    // High velocity check
-    if (velocity > 5) {
-        riskFactors += 0.3;
-    } else if (velocity > 3) {
-        riskFactors += 0.1;
-    }
-    
-    // Impossible travel check
-    if (distance > 500) {
-        riskFactors += 0.4;
-    }
-    
-    // Unusual hour check
-    if (hour < 6 || hour > 22) {
-        riskFactors += 0.1;
-    }
-    
-    // Determine if fraud
-    const isFraud = riskFactors >= 0.5;
-    
-    return {
-        prediction: isFraud ? 'BLOCK' : 'ALLOW',
-        fraudScore: Math.min(1, riskFactors),
-        isAnomaly: isFraud
-    };
-}
-
-/**
- * Generate reasons for the fraud detection result
- */
-function generateReasons(predictionResult, txData) {
-    const reasons = [];
-    const fraudScore = predictionResult.fraudScore;
-    
-    if (fraudScore > 0.5) {
-        if (txData.amount > 500) {
-            reasons.push('HIGH_AMOUNT');
-        }
-        if (txData.velocity > 5) {
-            reasons.push('HIGH_VELOCITY');
-        }
-        if (txData.distance > 500) {
-            reasons.push('IMPOSSIBLE_TRAVEL');
-        }
-        if (txData.hour < 6 || txData.hour > 22) {
-            reasons.push('UNUSUAL_HOUR');
-        }
-        if (predictionResult.isAnomaly) {
-            reasons.push('AI_ANOMALY');
-        }
-    }
-    
-    if (reasons.length === 0) {
-        reasons.push('Normal');
-    }
-    
-    return reasons;
-}
+// Netlify Functions - Model Utilities
 
 /**
  * Generate sample transactions for demo purposes
+ * In production, this would query a real database
  */
-function generateSampleTransactions(n = 100) {
+function generateSampleTransactions(count = 100) {
     const transactions = [];
+    const statuses = ['ALLOW', 'BLOCK'];
+    const users = [
+        'user_1', 'user_2', 'user_3', 'user_4', 'user_5',
+        'user_6', 'user_7', 'user_8', 'user_9', 'user_10'
+    ];
+    const fraudReasons = [
+        'HIGH_VELOCITY',
+        'IMPOSSIBLE_TRAVEL',
+        'AI_ANOMALY',
+        'RULE: High Value Transaction'
+    ];
     
-    for (let i = 0; i < n; i++) {
-        // Generate mostly normal transactions (90% normal, 10% fraud)
-        const isFraud = Math.random() < 0.1;
+    for (let i = 0; i < count; i++) {
+        const isBlocked = Math.random() < 0.15; // 15% fraud rate
+        const userId = users[Math.floor(Math.random() * users.length)];
         
-        let amount, lat, lon, hour;
+        // Generate timestamp within last 24 hours
+        const timestamp = Date.now() / 1000 - Math.random() * 86400;
         
-        if (isFraud) {
-            // Generate fraudulent transaction
-            amount = 500 + Math.random() * 1500; // 500-2000
-            lat = 20 + Math.random() * 30; // 20-50
-            lon = -120 + Math.random() * 60; // -120 to -60
-            hour = Math.floor(Math.random() * 6); // 0-5 (night time)
-        } else {
-            // Generate normal transaction
-            amount = 10 + Math.random() * 190; // 10-200
-            lat = 40.7128 + (Math.random() * 0.2 - 0.1); // NYC with small variation
-            lon = -74.0060 + (Math.random() * 0.2 - 0.1);
-            hour = Math.floor(Math.random() * 17) + 6; // 6-22 (day time)
+        // Generate amount (higher amounts more likely to be blocked)
+        const baseAmount = Math.random() * 500;
+        const amount = isBlocked 
+            ? baseAmount + Math.random() * 5000  // Higher amounts for fraud
+            : baseAmount;
+        
+        // Generate location
+        const lat = 40.7128 + (Math.random() - 0.5) * 0.1; // NYC area
+        const lon = -74.0060 + (Math.random() - 0.5) * 0.1;
+        
+        // Generate velocity
+        const velocity = isBlocked 
+            ? Math.floor(Math.random() * 8) + 3  // Higher velocity for fraud
+            : Math.floor(Math.random() * 3) + 1;
+        
+        // Generate distance (km)
+        const distance = isBlocked 
+            ? Math.random() * 1000 + 500  // Impossible travel
+            : Math.random() * 50;
+        
+        // Generate fraud score (negative for anomalies in Isolation Forest)
+        const fraudScore = isBlocked 
+            ? -(Math.random() * 0.3 + 0.4)  // -0.4 to -0.7
+            : Math.random() * 0.3 - 0.2;    // -0.2 to 0.1
+        
+        // Generate reasons
+        const reasons = [];
+        if (isBlocked) {
+            const numReasons = Math.floor(Math.random() * 2) + 1;
+            for (let j = 0; j < numReasons; j++) {
+                reasons.push(fraudReasons[Math.floor(Math.random() * fraudReasons.length)]);
+            }
         }
-        
-        const txData = {
-            amount: amount,
-            lat: lat,
-            lon: lon,
-            hour: hour,
-            velocity: Math.floor(Math.random() * 10) + 1,
-            distance: Math.random() * 100
-        };
-        
-        const result = predictFraud(txData);
         
         transactions.push({
             id: i + 1,
-            timestamp: 1735555200 + (i * 60), // Timestamps
-            user_id: `user_${Math.floor(Math.random() * 20) + 1}`,
+            timestamp: timestamp,
+            user_id: userId,
             amount: Math.round(amount * 100) / 100,
             lat: Math.round(lat * 10000) / 10000,
             lon: Math.round(lon * 10000) / 10000,
-            status: result.prediction,
-            reasons: generateReasons(result, txData),
-            velocity: txData.velocity,
-            distance: Math.round(txData.distance * 10) / 10,
-            fraud_score: Math.round(result.fraudScore * 1000) / 1000
+            status: isBlocked ? 'BLOCK' : 'ALLOW',
+            reasons: reasons,
+            velocity: velocity,
+            distance: Math.round(distance * 100) / 100,
+            fraud_score: Math.round(fraudScore * 10000) / 10000
         });
     }
+    
+    // Sort by timestamp (most recent first)
+    transactions.sort((a, b) => b.timestamp - a.timestamp);
     
     return transactions;
 }
 
-// Export functions for use in other modules
+/**
+ * Generate analytics summary from transactions
+ */
+function generateAnalytics(transactions) {
+    const total = transactions.length;
+    const approved = transactions.filter(t => t.status === 'ALLOW').length;
+    const blocked = transactions.filter(t => t.status === 'BLOCK').length;
+    const fraudRate = total > 0 ? Math.round((blocked / total) * 10000) / 100 : 0;
+    
+    // Calculate risk distribution
+    const lowRisk = transactions.filter(t => t.fraud_score > -0.3).length;
+    const mediumRisk = transactions.filter(t => t.fraud_score >= -0.5 && t.fraud_score <= -0.3).length;
+    const highRisk = transactions.filter(t => t.fraud_score < -0.5).length;
+    
+    // Calculate trend data (by hour)
+    const trendMap = {};
+    transactions.forEach(t => {
+        const hour = new Date(t.timestamp * 1000).getHours();
+        if (!trendMap[hour]) {
+            trendMap[hour] = { total: 0, blocked: 0 };
+        }
+        trendMap[hour].total++;
+        if (t.status === 'BLOCK') {
+            trendMap[hour].blocked++;
+        }
+    });
+    
+    const trendLabels = [];
+    const trendValues = [];
+    Object.keys(trendMap).sort((a, b) => a - b).forEach(hour => {
+        trendLabels.push(`${hour}:00`);
+        const rate = trendMap[hour].total > 0 
+            ? Math.round((trendMap[hour].blocked / trendMap[hour].total) * 100) 
+            : 0;
+        trendValues.push(rate);
+    });
+    
+    // Calculate top risk users
+    const userStats = {};
+    transactions.forEach(t => {
+        if (!userStats[t.user_id]) {
+            userStats[t.user_id] = { count: 0, blocked: 0 };
+        }
+        userStats[t.user_id].count++;
+        if (t.status === 'BLOCK') {
+            userStats[t.user_id].blocked++;
+        }
+    });
+    
+    const topUsers = Object.entries(userStats)
+        .map(([name, stats]) => ({
+            name,
+            count: stats.count,
+            risk: stats.count > 0 
+                ? Math.round((stats.blocked / stats.count) * 100) 
+                : 0
+        }))
+        .sort((a, b) => b.risk - a.risk)
+        .slice(0, 5);
+    
+    return {
+        total,
+        approved,
+        blocked,
+        fraudRate,
+        riskDistribution: {
+            low: lowRisk,
+            medium: mediumRisk,
+            high: highRisk
+        },
+        trend: {
+            labels: trendLabels,
+            values: trendValues
+        },
+        topUsers
+    };
+}
+
 module.exports = {
-    predictFraud,
-    generateReasons,
-    generateSampleTransactions
+    generateSampleTransactions,
+    generateAnalytics
 };
 
